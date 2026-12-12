@@ -25,11 +25,13 @@ jobs:
           python3-pip python3-setuptools rsync wget curl unzip gawk gettext \
           libncurses-dev libssl-dev zlib1g-dev file
         
+            
     - name: Clone ImmortalWrt (Shallow)
       run: |
         echo "📥 استنساخ ImmortalWrt..."
-        git clone --depth=1 https://github.com/immortalwrt/immortalwrt.git -b v23.05.3
-        cd immortalwrt
+        rm -rf immortalwrt
+        git clone --depth=1 https://github.com/immortalwrt/immortalwrt.git -b v23.05.3 immortalwrt
+
         
     - name: Setup Feeds
       run: |
