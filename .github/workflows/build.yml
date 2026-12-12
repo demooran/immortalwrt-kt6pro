@@ -6,7 +6,7 @@ on:
     branches: [ main ]
 
 env:
-  BUILD_THREADS: 2  # أقل لتفادي مشاكل الذاكرة
+  BUILD_THREADS: 2  # أقل  لتفادي مشاكل الذاكرة
 
 jobs:
   build:
