@@ -19,20 +19,23 @@ jobs:
 
       - name: Setup Basic Environment
         run: |
+          set -euo pipefail
           echo "🔧 إعداد بيئة البناء الأساسية..."
           sudo apt-get update
           sudo apt-get install -y build-essential git ccache python3 python3-dev \
             python3-pip python3-setuptools rsync wget curl unzip gawk gettext \
-            libncurses-dev libssl-dev zlib1g-dev file
+            libncurses-dev libssl-dev zlib1g-dev file patch
 
       - name: Clone ImmortalWrt (Shallow)
         run: |
+          set -euo pipefail
           echo "📥 استنساخ ImmortalWrt..."
           rm -rf immortalwrt
           git clone --depth=1 https://github.com/immortalwrt/immortalwrt.git -b v23.05.3 immortalwrt
 
       - name: Setup Feeds
         run: |
+          set -euo pipefail
           cd immortalwrt
           echo "📦 تحديث Feeds..."
           ./scripts/feeds update -a
@@ -40,9 +43,9 @@ jobs:
 
       - name: Configure for KT-6 Pro
         run: |
+          set -euo pipefail
           cd immortalwrt
           echo "⚙️ تكوين لـ KT-6 Pro..."
-          grep -rn "Please install GNU 'install'" include/ scripts/ || true
           printf '%s\n' \
             "CONFIG_TARGET_qualcommax=y" \
             "CONFIG_TARGET_qualcommax_ipq50xx=y" \
@@ -62,22 +65,35 @@ jobs:
           touch staging_dir/host/.prereq-build
           make defconfig
 
-      - name: Test Compile
+      - name: Build Tools
         run: |
+          set -o pipefail
           cd immortalwrt
-          echo "🧪 اختبار الترجمة (أدوات فقط)..."
-          make tools/compile -j${{ env.BUILD_THREADS }} V=s 2>&1 | tail -50
-          echo "✅ اختبار الترجمة نجح"
+          echo "🧪 ترجمة أدوات البناء (tools)..."
+          make tools/compile -j${{ env.BUILD_THREADS }} HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE" V=s 2>&1 | tail -80
+          echo "✅ تمت ترجمة الأدوات بنجاح"
 
-      - name: Prepare for Next Step
+      - name: Build Firmware
         run: |
-          echo "🎯 تم إعداد بيئة البناء بنجاح"
-          echo "📊 الخطوة القادمة: البناء الكامل"
-          echo "💡 يمكن الآن إضافة البناء الكامل في المرحلة التالية"
+          set -o pipefail
+          cd immortalwrt
+          echo "🏗️ بدء بناء الفيرموير..."
+          make -j${{ env.BUILD_THREADS }} HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE" V=s 2>&1 | tail -80
+          echo "📁 الملفات الناتجة:"
+          find bin/targets -maxdepth 4 -type f || true
 
       - name: Upload Configuration
         uses: actions/upload-artifact@v4
         with:
           name: build-config
           path: immortalwrt/.config
+          retention-days: 7
+
+      - name: Upload Firmware Files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kt6pro-firmware
+          path: immortalwrt/bin/targets/**/*
+          if-no-files-found: ignore
           retention-days: 7
