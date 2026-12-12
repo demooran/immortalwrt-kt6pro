@@ -67,15 +67,17 @@ jobs:
 
       - name: Build Tools
         run: |
-          set -o pipefail
+          set -euo pipefail
           cd immortalwrt
           echo "🧪 ترجمة أدوات البناء (tools)..."
+          make tools/m4/prepare -j${{ env.BUILD_THREADS }} V=s || true
+          find build_dir/host -name "gl_oset.h" -exec sed -i 's/_GL_ATTRIBUTE_NODISCARD//g' {} + || true
           make tools/compile -j${{ env.BUILD_THREADS }} HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE" V=s 2>&1 | tail -80
           echo "✅ تمت ترجمة الأدوات بنجاح"
 
       - name: Build Firmware
         run: |
-          set -o pipefail
+          set -euo pipefail
           cd immortalwrt
           echo "🏗️ بدء بناء الفيرموير..."
           make -j${{ env.BUILD_THREADS }} HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE" V=s 2>&1 | tail -80
