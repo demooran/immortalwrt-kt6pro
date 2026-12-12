@@ -45,6 +45,13 @@ jobs:
           cd immortalwrt
           echo "⚙️ تكوين لـ KT-6 Pro..."
           export PATH="/usr/bin:/bin:$PATH"
+          echo "=== Debug install ==="
+          which install || true
+          install --version || true
+          mkdir -p /tmp/test_inst_src /tmp/test_inst_dst
+          echo "test" > /tmp/test_inst_src/sample.txt
+          install -m 0644 /tmp/test_inst_src/sample.txt /tmp/test_inst_dst/sample.txt; echo "install exit: $?"
+          rm -rf /tmp/test_inst_src /tmp/test_inst_dst
           printf '%s\n' \
             "CONFIG_TARGET_qualcommax=y" \
             "CONFIG_TARGET_qualcommax_ipq50xx=y" \
@@ -60,14 +67,14 @@ jobs:
             "CONFIG_PACKAGE_curl=y" \
             "CONFIG_PACKAGE_wget=y" \
             "CONFIG_PACKAGE_nano=y" > .config
-          make defconfig FORCE=1 PREREQ_CHECK=0
+          make defconfig FORCE=1
 
       - name: Test Compile
         run: |
           cd immortalwrt
           export PATH="/usr/bin:/bin:$PATH"
           echo "🧪 اختبار الترجمة (أدوات فقط)..."
-          make tools/compile -j${{ env.BUILD_THREADS }} FORCE=1 PREREQ_CHECK=0 V=s 2>&1 | tail -50
+          make tools/compile -j${{ env.BUILD_THREADS }} FORCE=1 V=s 2>&1 | tail -50
           echo "✅ اختبار الترجمة نجح"
 
       - name: Prepare for Next Step
