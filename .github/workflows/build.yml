@@ -70,9 +70,10 @@ jobs:
           set -euo pipefail
           cd immortalwrt
           echo "🧪 ترجمة أدوات البناء (tools)..."
+          export HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-implicit-function-declaration -Wno-int-conversion"
           make tools/m4/prepare -j${{ env.BUILD_THREADS }} V=s || true
           find build_dir/host -name "gl_oset.h" -exec sed -i 's/_GL_ATTRIBUTE_NODISCARD//g' {} + || true
-          make tools/compile -j${{ env.BUILD_THREADS }} HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE" V=s 2>&1 | tail -80
+          make tools/compile -j${{ env.BUILD_THREADS }} V=s 2>&1 | tail -80
           echo "✅ تمت ترجمة الأدوات بنجاح"
 
       - name: Build Firmware
@@ -80,7 +81,8 @@ jobs:
           set -euo pipefail
           cd immortalwrt
           echo "🏗️ بدء بناء الفيرموير..."
-          make -j${{ env.BUILD_THREADS }} HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE" V=s 2>&1 | tail -80
+          export HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-implicit-function-declaration -Wno-int-conversion"
+          make -j${{ env.BUILD_THREADS }} V=s 2>&1 | tail -80
           echo "📁 الملفات الناتجة:"
           find bin/targets -maxdepth 4 -type f || true
 
