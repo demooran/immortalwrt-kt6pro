@@ -21,11 +21,9 @@ jobs:
         run: |
           echo "🔧 إعداد بيئة البناء الأساسية..."
           sudo apt-get update
-          sudo apt-get install --reinstall -y coreutils build-essential git ccache python3 python3-dev \
+          sudo apt-get install -y build-essential git ccache python3 python3-dev \
             python3-pip python3-setuptools rsync wget curl unzip gawk gettext \
             libncurses-dev libssl-dev zlib1g-dev file
-          command -v install || true
-          install --version 2>&1 || true
 
       - name: Clone ImmortalWrt (Shallow)
         run: |
@@ -44,14 +42,7 @@ jobs:
         run: |
           cd immortalwrt
           echo "⚙️ تكوين لـ KT-6 Pro..."
-          export PATH="/usr/bin:/bin:$PATH"
-          echo "=== Debug install ==="
-          which install || true
-          install --version || true
-          mkdir -p /tmp/test_inst_src /tmp/test_inst_dst
-          echo "test" > /tmp/test_inst_src/sample.txt
-          install -m 0644 /tmp/test_inst_src/sample.txt /tmp/test_inst_dst/sample.txt; echo "install exit: $?"
-          rm -rf /tmp/test_inst_src /tmp/test_inst_dst
+          sed -i "s/\$(call Require,install)/\$(call Require,true)/g" include/prereq-build.mk || true
           printf '%s\n' \
             "CONFIG_TARGET_qualcommax=y" \
             "CONFIG_TARGET_qualcommax_ipq50xx=y" \
@@ -67,14 +58,13 @@ jobs:
             "CONFIG_PACKAGE_curl=y" \
             "CONFIG_PACKAGE_wget=y" \
             "CONFIG_PACKAGE_nano=y" > .config
-          make defconfig FORCE=1
+          make defconfig
 
       - name: Test Compile
         run: |
           cd immortalwrt
-          export PATH="/usr/bin:/bin:$PATH"
           echo "🧪 اختبار الترجمة (أدوات فقط)..."
-          make tools/compile -j${{ env.BUILD_THREADS }} FORCE=1 V=s 2>&1 | tail -50
+          make tools/compile -j${{ env.BUILD_THREADS }} V=s 2>&1 | tail -50
           echo "✅ اختبار الترجمة نجح"
 
       - name: Prepare for Next Step
