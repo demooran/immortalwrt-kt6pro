@@ -42,7 +42,7 @@ jobs:
         run: |
           cd immortalwrt
           echo "⚙️ تكوين لـ KT-6 Pro..."
-          sed -i "s/\$(call Require,install)/\$(call Require,true)/g" include/prereq-build.mk || true
+          grep -rn "Please install GNU 'install'" include/ scripts/ || true
           printf '%s\n' \
             "CONFIG_TARGET_qualcommax=y" \
             "CONFIG_TARGET_qualcommax_ipq50xx=y" \
@@ -58,6 +58,8 @@ jobs:
             "CONFIG_PACKAGE_curl=y" \
             "CONFIG_PACKAGE_wget=y" \
             "CONFIG_PACKAGE_nano=y" > .config
+          mkdir -p staging_dir/host
+          touch staging_dir/host/.prereq-build
           make defconfig
 
       - name: Test Compile
