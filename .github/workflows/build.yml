@@ -74,10 +74,19 @@ jobs:
           make tools/m4/prepare -j${{ env.BUILD_THREADS }} V=s
           find build_dir/host -name "gl_*.h" -exec sed -i 's/_GL_ATTRIBUTE_NODISCARD//g' {} + || true
           find build_dir/host -name "gl_xlist.h" -exec sed -i -E 's/\b(gl_[a-zA-Z0-9_]+)_nx_(add_[a-zA-Z0-9_]+|set_last)\b/\1_\2/g; s/int result = gl_list_node_set_value\(([^;]+)\);/gl_list_node_set_value(\1); int result = 0;/g' {} + || true
+          set +e
           make tools/compile -j${{ env.BUILD_THREADS }} \
             HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error=implicit-function-declaration -Wno-error=int-conversion" \
             CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error=implicit-function-declaration -Wno-error=int-conversion" \
-            V=s 2>&1 | tail -80
+            V=s > tools_build.log 2>&1
+          RC=$?
+          set -e
+          if [ $RC -ne 0 ]; then
+            echo "❌ فشل في Build Tools (كود الخروج: $RC). ملخص الأخطاء:"
+            grep -nE "ERROR:|error:|failed to build|Error [0-9]" tools_build.log | tail -30 || true
+            tail -40 tools_build.log
+            exit $RC
+          fi
           echo "✅ تمت ترجمة الأدوات بنجاح"
 
       - name: Build Firmware
@@ -85,10 +94,19 @@ jobs:
           set -euo pipefail
           cd immortalwrt
           echo "🏗️ بدء بناء الفيرموير..."
+          set +e
           make -j${{ env.BUILD_THREADS }} \
             HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error=implicit-function-declaration -Wno-error=int-conversion" \
             CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error=implicit-function-declaration -Wno-error=int-conversion" \
-            V=s 2>&1 | tail -80
+            V=s > firmware_build.log 2>&1
+          RC=$?
+          set -e
+          if [ $RC -ne 0 ]; then
+            echo "❌ فشل في Build Firmware (كود الخروج: $RC). ملخص الأخطاء:"
+            grep -nE "ERROR:|error:|failed to build|Error [0-9]" firmware_build.log | tail -30 || true
+            tail -40 firmware_build.log
+            exit $RC
+          fi
           echo "📁 الملفات الناتجة:"
           find bin/targets -maxdepth 4 -type f || true
 
