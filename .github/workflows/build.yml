@@ -72,8 +72,8 @@ jobs:
           echo "🧪 ترجمة أدوات البناء (tools)..."
           rm -rf build_dir/host/m4-* staging_dir/host/stamp/.m4_*
           make tools/m4/prepare -j${{ env.BUILD_THREADS }} V=s
-          find build_dir/host -name "gl_oset.h" -exec sed -i 's/_GL_ATTRIBUTE_NODISCARD//g' {} + || true
-          find build_dir/host -name "gl_xlist.h" -exec sed -i -E 's/\b(gl_[a-zA-Z0-9_]+)_nx_([a-zA-Z0-9_]+)\b/\1_\2/g' {} + || true
+          find build_dir/host -name "gl_*.h" -exec sed -i 's/_GL_ATTRIBUTE_NODISCARD//g' {} + || true
+          find build_dir/host -name "gl_xlist.h" -exec sed -i -E 's/\b(gl_[a-zA-Z0-9_]+)_nx_(add_[a-zA-Z0-9_]+|set_last)\b/\1_\2/g; s/int result = gl_list_node_set_value\(([^;]+)\);/gl_list_node_set_value(\1); int result = 0;/g' {} + || true
           make tools/compile -j${{ env.BUILD_THREADS }} \
             HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error=implicit-function-declaration -Wno-error=int-conversion" \
             CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error=implicit-function-declaration -Wno-error=int-conversion" \
