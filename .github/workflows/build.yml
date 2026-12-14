@@ -82,9 +82,8 @@ jobs:
           RC=$?
           set -e
           if [ $RC -ne 0 ]; then
-            echo "❌ فشل في Build Tools (كود الخروج: $RC). ملخص الأخطاء:"
-            grep -nE "ERROR:|error:|failed to build|Error [0-9]" tools_build.log | tail -30 || true
-            tail -40 tools_build.log
+            echo "❌ فشل في Build Tools (كود الخروج: $RC). الأخطاء المسجلة:"
+            grep -nE -C 3 "ERROR:|failed to build|Error [1-9]" tools_build.log | tail -45 || true
             exit $RC
           fi
           echo "✅ تمت ترجمة الأدوات بنجاح"
@@ -102,9 +101,8 @@ jobs:
           RC=$?
           set -e
           if [ $RC -ne 0 ]; then
-            echo "❌ فشل في Build Firmware (كود الخروج: $RC). ملخص الأخطاء:"
-            grep -nE "ERROR:|error:|failed to build|Error [0-9]" firmware_build.log | tail -30 || true
-            tail -40 firmware_build.log
+            echo "❌ فشل في Build Firmware (كود الخروج: $RC). الأخطاء المسجلة:"
+            grep -nE -C 3 "ERROR:|failed to build|Error [1-9]" firmware_build.log | tail -45 || true
             exit $RC
           fi
           echo "📁 الملفات الناتجة:"
