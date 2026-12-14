@@ -70,6 +70,9 @@ jobs:
           set -euo pipefail
           cd immortalwrt
           echo "🧪 ترجمة أدوات البناء (tools)..."
+          mkdir -p /tmp/pycompat
+          python3 -c 'import pathlib; pathlib.Path("/tmp/pycompat/pipes.py").write_text("import shlex\ndef quote(s):\n    return shlex.quote(s)\nclass Template:\n    def __init__(self): self.steps = []\n    def append(self, cmd, kind): self.steps.append((cmd, kind))\n    def prepend(self, cmd, kind): self.steps.insert(0, (cmd, kind))\n")'
+          export PYTHONPATH="/tmp/pycompat${PYTHONPATH:+:$PYTHONPATH}"
           rm -rf build_dir/host/m4-* staging_dir/host/stamp/.m4_*
           make tools/m4/prepare -j${{ env.BUILD_THREADS }} V=s
           find build_dir/host -name "gl_*.h" -exec sed -i 's/_GL_ATTRIBUTE_NODISCARD//g' {} + || true
@@ -93,6 +96,9 @@ jobs:
           set -euo pipefail
           cd immortalwrt
           echo "🏗️ بدء بناء الفيرموير..."
+          mkdir -p /tmp/pycompat
+          python3 -c 'import pathlib; pathlib.Path("/tmp/pycompat/pipes.py").write_text("import shlex\ndef quote(s):\n    return shlex.quote(s)\nclass Template:\n    def __init__(self): self.steps = []\n    def append(self, cmd, kind): self.steps.append((cmd, kind))\n    def prepend(self, cmd, kind): self.steps.insert(0, (cmd, kind))\n")'
+          export PYTHONPATH="/tmp/pycompat${PYTHONPATH:+:$PYTHONPATH}"
           set +e
           make -j${{ env.BUILD_THREADS }} \
             HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error=implicit-function-declaration -Wno-error=int-conversion" \
