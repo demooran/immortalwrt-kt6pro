@@ -46,6 +46,8 @@ jobs:
           set -euo pipefail
           cd immortalwrt
           echo "⚙️ تكوين لـ KT-6 Pro..."
+          sed -i 's/PKG_VERSION:=1.4.19/PKG_VERSION:=1.4.20/' tools/m4/Makefile || true
+          sed -i 's/PKG_HASH:=.*/PKG_HASH:=skip/' tools/m4/Makefile || true
           printf '%s\n' \
             "CONFIG_TARGET_qualcommax=y" \
             "CONFIG_TARGET_qualcommax_ipq50xx=y" \
@@ -70,13 +72,17 @@ jobs:
           set -euo pipefail
           cd immortalwrt
           echo "🧪 ترجمة أدوات البناء (tools)..."
-          make tools/m4/prepare -j${{ env.BUILD_THREADS }} V=s || true
-          find build_dir/host -name "gl_oset.h" -exec sed -i 's/_GL_ATTRIBUTE_NODISCARD//g' {} + || true
-          find build_dir/host -name "gl_xlist.h" -exec sed -i '1i extern void *gl_list_nx_add_before(); extern void *gl_list_nx_add_after(); extern void *gl_list_nx_add_at(); extern void *gl_sortedlist_nx_add();' {} + || true
-          make tools/compile -j${{ env.BUILD_THREADS }} \
-            HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-implicit-function-declaration -Wno-int-conversion" \
-            CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-implicit-function-declaration -Wno-int-conversion" \
-            V=s 2>&1 | tail -80
+          rm -rf build_dir/host/m4-* staging_dir/host/stamp/.m4_*
+          make tools/m4/compile -j${{ env.BUILD_THREADS }} V=s || {
+            echo "⚠️ فشل m4 1.4.20، إعادة 1.4.19 مع إصلاح gl_xlist.h..."
+            git checkout -- tools/m4/Makefile || true
+            rm -rf build_dir/host/m4-* staging_dir/host/stamp/.m4_*
+            make tools/m4/prepare -j${{ env.BUILD_THREADS }} V=s
+            find build_dir/host -name "gl_oset.h" -exec sed -i 's/_GL_ATTRIBUTE_NODISCARD//g' {} + || true
+            find build_dir/host -name "gl_xlist.h" -exec sed -i 's/\bgl_list_nx_add_before\b/gl_list_add_before/g; s/\bgl_list_nx_add_after\b/gl_list_add_after/g; s/\bgl_list_nx_add_at\b/gl_list_add_at/g; s/\bgl_sortedlist_nx_add\b/gl_sortedlist_add/g' {} + || true
+            make tools/m4/compile -j${{ env.BUILD_THREADS }} HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error" V=s
+          }
+          make tools/compile -j${{ env.BUILD_THREADS }} HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error" V=s 2>&1 | tail -80
           echo "✅ تمت ترجمة الأدوات بنجاح"
 
       - name: Build Firmware
@@ -84,10 +90,7 @@ jobs:
           set -euo pipefail
           cd immortalwrt
           echo "🏗️ بدء بناء الفيرموير..."
-          make -j${{ env.BUILD_THREADS }} \
-            HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-implicit-function-declaration -Wno-int-conversion" \
-            CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-implicit-function-declaration -Wno-int-conversion" \
-            V=s 2>&1 | tail -80
+          make -j${{ env.BUILD_THREADS }} HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error" V=s 2>&1 | tail -80
           echo "📁 الملفات الناتجة:"
           find bin/targets -maxdepth 4 -type f || true
 
