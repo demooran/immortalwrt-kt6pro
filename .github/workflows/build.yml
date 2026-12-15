@@ -81,7 +81,7 @@ jobs:
 
           rm -rf build_dir/host/cpio-* staging_dir/host/stamp/.cpio_*
           make tools/cpio/prepare -j${{ env.BUILD_THREADS }} V=s || true
-          find build_dir/host -path "*cpio*" -name "copyout.c" -exec sed -i -E 's/\(\*xstat\)\s*\(/((int (*)(const char *, void *))xstat)(/g' {} + || true
+          find build_dir/host -path "*cpio*" -name "*.c" -exec sed -i -E 's/\(\*xstat\)\s*\(/((int (*)(const char *, void *))xstat)(/g' {} + || true
 
           set +e
           make tools/compile -j${{ env.BUILD_THREADS }} \
