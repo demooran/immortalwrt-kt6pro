@@ -73,23 +73,35 @@ jobs:
           mkdir -p /tmp/pycompat
           python3 -c 'import pathlib; pathlib.Path("/tmp/pycompat/pipes.py").write_text("import shlex\ndef quote(s):\n    return shlex.quote(s)\nclass Template:\n    def __init__(self): self.steps = []\n    def append(self, cmd, kind): self.steps.append((cmd, kind))\n    def prepend(self, cmd, kind): self.steps.insert(0, (cmd, kind))\n")'
           export PYTHONPATH="/tmp/pycompat${PYTHONPATH:+:$PYTHONPATH}"
+
           rm -rf build_dir/host/m4-* staging_dir/host/stamp/.m4_*
           make tools/m4/prepare -j${{ env.BUILD_THREADS }} V=s
           find build_dir/host -name "gl_*.h" -exec sed -i 's/_GL_ATTRIBUTE_NODISCARD//g' {} + || true
           find build_dir/host -name "gl_xlist.h" -exec sed -i -E 's/\b(gl_[a-zA-Z0-9_]+)_nx_(add_[a-zA-Z0-9_]+|set_last)\b/\1_\2/g; s/int result = gl_list_node_set_value\(([^;]+)\);/gl_list_node_set_value(\1); int result = 0;/g' {} + || true
+
           rm -rf build_dir/host/cpio-* staging_dir/host/stamp/.cpio_*
           make tools/cpio/prepare -j${{ env.BUILD_THREADS }} V=s || true
-          find build_dir/host -path "*cpio*" -name "extern.h" -exec sed -i -E 's/\(\*xstat\)\s*\(\s*\)/(*xstat) (const char *, void *)/g' {} + || true
+          find build_dir/host -path "*cpio*" -name "copyout.c" -exec sed -i -E 's/\(\*xstat\)\s*\(/((int (*)(const char *, void *))xstat)(/g' {} + || true
+
           set +e
           make tools/compile -j${{ env.BUILD_THREADS }} \
             HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error" \
             CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error" \
             V=s > tools_build.log 2>&1
           RC=$?
+          if [ $RC -ne 0 ]; then
+            echo "🔁 إعادة محاولة ترجمة الأدوات بعد تعثر محتمل في التحميل..."
+            make tools/compile -j${{ env.BUILD_THREADS }} \
+              HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error" \
+              CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error" \
+              V=s >> tools_build.log 2>&1
+            RC=$?
+          fi
           set -e
+
           if [ $RC -ne 0 ]; then
             echo "❌ فشل في Build Tools (كود الخروج: $RC). الأخطاء المسجلة:"
-            grep -nE -C 3 "ERROR:|failed to build|Error [1-9]" tools_build.log | tail -45 || true
+            grep -nE -C 3 "ERROR:|failed to build|Error [1-9]|The requested URL returned error" tools_build.log | tail -45 || true
             exit $RC
           fi
           echo "✅ تمت ترجمة الأدوات بنجاح"
