@@ -84,25 +84,29 @@ jobs:
           : > tools_build.log
           set +e
           stdbuf -oL -eL make tools/compile -j${JOBS} \
-            HOST_CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
-            CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
+            HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error" \
+            CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error" \
             > tools_build.log 2>&1 &
           PID=$!
           ELAPSED=0
           while kill -0 $PID 2>/dev/null; do
-            sleep 60
-            ELAPSED=$((ELAPSED + 1))
+            sleep 30
+            ELAPSED=$((ELAPSED + 30))
+            if grep -q "ERROR: tools/.* failed to build" tools_build.log 2>/dev/null; then
+              kill -TERM $PID 2>/dev/null || true
+              break
+            fi
             LAST_LINE=$(tail -n 1 tools_build.log 2>/dev/null | tr -d '\r' || true)
-            echo "⏳ [${ELAPSED}m] Build Tools قيد التنفيذ... آخر نشاط: ${LAST_LINE:-جارٍ التهيئة}"
+            echo "⏳ [${ELAPSED}s] Build Tools قيد التنفيذ... آخر نشاط: ${LAST_LINE:-جارٍ التهيئة}"
           done
-          wait $PID
+          wait $PID 2>/dev/null
           RC=$?
           set -e
 
-          if [ $RC -ne 0 ]; then
-            echo "❌ فشل في Build Tools (كود الخروج: $RC). الأخطاء المسجلة:"
-            grep -nE -C 3 "error:|ERROR:|failed to build|Error [1-9]|The requested URL returned error" tools_build.log | tail -45 || true
-            exit $RC
+          if grep -q "ERROR: tools/.* failed to build" tools_build.log 2>/dev/null || [ $RC -ne 0 ]; then
+            echo "❌ فشل في Build Tools (كود الخروج: $RC). تفاصيل الخطأ:"
+            grep -nE -C 5 "ERROR: tools/.* failed to build|CMake Error|error: |make\[.*\]: \*\*\*" tools_build.log | tail -50 || true
+            exit 1
           fi
           echo "✅ تمت ترجمة الأدوات بنجاح"
 
@@ -119,8 +123,8 @@ jobs:
           : > firmware_build.log
           set +e
           stdbuf -oL -eL make -j${JOBS} \
-            HOST_CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
-            CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
+            HOST_CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error" \
+            CFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error" \
             > firmware_build.log 2>&1 &
           PID=$!
           ELAPSED=0
@@ -136,7 +140,7 @@ jobs:
 
           if [ $RC -ne 0 ]; then
             echo "❌ فشل في Build Firmware (كود الخروج: $RC). الأخطاء المسجلة:"
-            grep -nE -C 3 "error:|ERROR:|failed to build|Error [1-9]" firmware_build.log | tail -45 || true
+            grep -nE -C 4 "error:|ERROR:|failed to build|Error [1-9]" firmware_build.log | tail -50 || true
             exit $RC
           fi
           echo "📁 الملفات الناتجة:"
