@@ -81,10 +81,9 @@ jobs:
           make tools/cpio/prepare -j${JOBS} V=s || true
           find build_dir/host -path "*cpio*" \( -name "extern.h" -o -name "global.c" \) -exec sed -i -E 's/\(\*xstat\)\s*\(\s*\)/(*xstat) (const char *, struct stat *)/g' {} + || true
 
-          make tools/cmake/download -j${JOBS} V=s || true
-          make tools/cmake/prepare -j${JOBS} V=s || make tools/cmake/prepare -j${JOBS} V=s
-          find build_dir/host -path "*cmake*" \( -name "*.cxx" -o -name "*.hxx" -o -name "*.h" \) \
-            -exec grep -IL "cstdint" {} + | xargs -r sed -i '1i #include <cstdint>' || true
+          make tools/libdeflate/compile -j${JOBS} \
+            HOST_CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
+            CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" V=s || true
 
           : > tools_build.log
           set +e
@@ -111,7 +110,7 @@ jobs:
 
           if grep -q "ERROR: tools/.* failed to build" tools_build.log 2>/dev/null || [ $RC -ne 0 ]; then
             echo "❌ فشل في Build Tools (كود الخروج: $RC). سطور الفشل من السجل:"
-            grep -nE -C 4 "tools/cmake|CMake Error|error:|ERROR:|failed to build|Error [1-9]|curl:" tools_build.log | tail -70 || true
+            grep -nE -C 4 "No such file or directory|CMake Error|error:|ERROR:|failed to build|Error [1-9]" tools_build.log | tail -70 || true
             exit 1
           fi
           echo "✅ تمت ترجمة الأدوات بنجاح"
