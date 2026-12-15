@@ -85,6 +85,10 @@ jobs:
             HOST_CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
             CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" V=s || true
 
+          make tools/cmake/prepare -j${JOBS} V=s || true
+          find build_dir/host -path "*cmake*" \( -name "*.cxx" -o -name "*.hxx" -o -name "*.h" \) \
+            -exec grep -IL "cstdint" {} + | xargs -r sed -i '1i #include <cstdint>' || true
+
           : > tools_build.log
           set +e
           stdbuf -oL -eL make tools/compile -j${JOBS} \
@@ -109,8 +113,10 @@ jobs:
           set -e
 
           if grep -q "ERROR: tools/.* failed to build" tools_build.log 2>/dev/null || [ $RC -ne 0 ]; then
-            echo "❌ فشل في Build Tools (كود الخروج: $RC). سطور الفشل من السجل:"
-            grep -nE -C 4 "No such file or directory|CMake Error|error:|ERROR:|failed to build|Error [1-9]" tools_build.log | tail -70 || true
+            echo "❌ فشل في Build Tools (كود الخروج: $RC). آخر 100 سطر من السجل:"
+            tail -n 100 tools_build.log || true
+            echo "🔍 سجلات cmake إن وُجدت:"
+            find build_dir/host -path "*cmake*" \( -name "*.log" -o -name "CMakeError.log" \) -exec head -n 40 {} + || true
             exit 1
           fi
           echo "✅ تمت ترجمة الأدوات بنجاح"
@@ -144,8 +150,8 @@ jobs:
           set -e
 
           if [ $RC -ne 0 ]; then
-            echo "❌ فشل في Build Firmware (كود الخروج: $RC). آخر 80 سطراً من السجل:"
-            tail -n 80 firmware_build.log || true
+            echo "❌ فشل في Build Firmware (كود الخروج: $RC). آخر 100 سطر من السجل:"
+            tail -n 100 firmware_build.log || true
             exit $RC
           fi
           echo "📁 الملفات الناتجة:"
