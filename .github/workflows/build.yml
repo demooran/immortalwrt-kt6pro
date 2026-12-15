@@ -81,7 +81,8 @@ jobs:
 
           rm -rf build_dir/host/cpio-* staging_dir/host/stamp/.cpio_*
           make tools/cpio/prepare -j${{ env.BUILD_THREADS }} V=s || true
-          find build_dir/host -path "*cpio*" \( -name "*.h" -o -name "*.c" \) -exec sed -i -E 's/extern int \(\*xstat\)\s*\([^;]*\);/extern int (*xstat) (const char *, void *);/g' {} + || true
+          find build_dir/host -path "*cpio*" -name "extern.h" -exec sed -i -E 's/extern int \(\*xstat\)\s*\([^;]*\);/extern int (*xstat) (const char *, void *);/g' {} + || true
+          find build_dir/host -path "*cpio*" -name "global.c" -exec sed -i -E 's/int \(\*xstat\)\s*\([^;]*\);/int (*xstat) (const char *, void *);/g' {} + || true
 
           set +e
           make tools/compile -j${{ env.BUILD_THREADS }} \
@@ -101,7 +102,7 @@ jobs:
 
           if [ $RC -ne 0 ]; then
             echo "❌ فشل في Build Tools (كود الخروج: $RC). الأخطاء المسجلة:"
-            grep -nE -C 3 "ERROR:|failed to build|Error [1-9]|The requested URL returned error" tools_build.log | tail -45 || true
+            grep -nE -C 3 "error:|ERROR:|failed to build|Error [1-9]|The requested URL returned error" tools_build.log | tail -45 || true
             exit $RC
           fi
           echo "✅ تمت ترجمة الأدوات بنجاح"
@@ -123,7 +124,7 @@ jobs:
           set -e
           if [ $RC -ne 0 ]; then
             echo "❌ فشل في Build Firmware (كود الخروج: $RC). الأخطاء المسجلة:"
-            grep -nE -C 3 "ERROR:|failed to build|Error [1-9]" firmware_build.log | tail -45 || true
+            grep -nE -C 3 "error:|ERROR:|failed to build|Error [1-9]" firmware_build.log | tail -45 || true
             exit $RC
           fi
           echo "📁 الملفات الناتجة:"
