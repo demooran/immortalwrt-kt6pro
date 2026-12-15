@@ -86,14 +86,18 @@ jobs:
             CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" V=s || true
 
           make tools/cmake/prepare -j${JOBS} V=s || true
-          find build_dir/host -path "*cmake*" \( -name "*.cxx" -o -name "*.hxx" -o -name "*.h" \) \
-            -exec grep -IL "cstdint" {} + | xargs -r sed -i '1i #include <cstdint>' || true
+          find build_dir/host -path "*cmake*" \( -path "*/Source/*" -o -path "*/Utilities/*" \) \
+            \( -name "*.cxx" -o -name "*.hxx" -o -name "*.h" \) -print0 | \
+            xargs -0 grep -ILz "cstdint" 2>/dev/null | \
+            xargs -0r sed -i '1i #include <cstdint>' || true
 
           : > tools_build.log
           set +e
           stdbuf -oL -eL make tools/compile -j${JOBS} \
             HOST_CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
+            HOST_CXXFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error" \
             CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
+            CXXFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error" \
             > tools_build.log 2>&1 &
           PID=$!
           ELAPSED=0
@@ -135,7 +139,9 @@ jobs:
           set +e
           stdbuf -oL -eL make -j${JOBS} \
             HOST_CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
+            HOST_CXXFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error" \
             CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
+            CXXFLAGS="-O2 -U_FORTIFY_SOURCE -Wno-error" \
             > firmware_build.log 2>&1 &
           PID=$!
           ELAPSED=0
