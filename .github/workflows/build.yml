@@ -81,8 +81,7 @@ jobs:
 
           rm -rf build_dir/host/cpio-* staging_dir/host/stamp/.cpio_*
           make tools/cpio/prepare -j${{ env.BUILD_THREADS }} V=s || true
-          find build_dir/host -path "*cpio*" -name "extern.h" -exec sed -i -E 's/extern int \(\*xstat\)\s*\([^;]*\);/extern int (*xstat) (const char *, void *);/g' {} + || true
-          find build_dir/host -path "*cpio*" -name "global.c" -exec sed -i -E 's/int \(\*xstat\)\s*\([^;]*\);/int (*xstat) (const char *, void *);/g' {} + || true
+          find build_dir/host -path "*cpio*" \( -name "copyout.c" -o -name "copypass.c" \) -exec sed -i -E 's/\(\*xstat\)\s*\(/((int (*)(const char *, void *))xstat)(/g' {} + || true
 
           set +e
           make tools/compile -j${{ env.BUILD_THREADS }} \
