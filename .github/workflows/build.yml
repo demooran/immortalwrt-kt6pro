@@ -5,13 +5,10 @@ on:
   push:
     branches: [ main ]
 
-env:
-  BUILD_THREADS: 2
-
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
 
     steps:
       - name: Checkout Repository
@@ -69,34 +66,37 @@ jobs:
         run: |
           set -euo pipefail
           cd immortalwrt
-          echo "🧪 ترجمة أدوات البناء (tools)..."
+          JOBS=$(nproc)
+          echo "🧪 ترجمة أدوات البناء (tools) باستخدام $JOBS أنوية..."
           mkdir -p /tmp/pycompat
           python3 -c 'import pathlib; pathlib.Path("/tmp/pycompat/pipes.py").write_text("import shlex\ndef quote(s):\n    return shlex.quote(s)\nclass Template:\n    def __init__(self): self.steps = []\n    def append(self, cmd, kind): self.steps.append((cmd, kind))\n    def prepend(self, cmd, kind): self.steps.insert(0, (cmd, kind))\n")'
           export PYTHONPATH="/tmp/pycompat${PYTHONPATH:+:$PYTHONPATH}"
 
           rm -rf build_dir/host/m4-* staging_dir/host/stamp/.m4_*
-          make tools/m4/prepare -j${{ env.BUILD_THREADS }} V=s
+          make tools/m4/prepare -j${JOBS} V=s
           find build_dir/host -name "gl_*.h" -exec sed -i 's/_GL_ATTRIBUTE_NODISCARD//g' {} + || true
           find build_dir/host -name "gl_xlist.h" -exec sed -i -E 's/\b(gl_[a-zA-Z0-9_]+)_nx_(add_[a-zA-Z0-9_]+|set_last)\b/\1_\2/g; s/int result = gl_list_node_set_value\(([^;]+)\);/gl_list_node_set_value(\1); int result = 0;/g' {} + || true
 
           rm -rf build_dir/host/cpio-* staging_dir/host/stamp/.cpio_*
-          make tools/cpio/prepare -j${{ env.BUILD_THREADS }} V=s || true
+          make tools/cpio/prepare -j${JOBS} V=s || true
           find build_dir/host -path "*cpio*" \( -name "extern.h" -o -name "global.c" \) -exec sed -i -E 's/\(\*xstat\)\s*\(\s*\)/(*xstat) (const char *, struct stat *)/g' {} + || true
 
+          : > tools_build.log
           set +e
-          make tools/compile -j${{ env.BUILD_THREADS }} \
+          stdbuf -oL -eL make tools/compile -j${JOBS} \
             HOST_CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
             CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
-            V=s > tools_build.log 2>&1
+            > tools_build.log 2>&1 &
+          PID=$!
+          ELAPSED=0
+          while kill -0 $PID 2>/dev/null; do
+            sleep 60
+            ELAPSED=$((ELAPSED + 1))
+            LAST_LINE=$(tail -n 1 tools_build.log 2>/dev/null | tr -d '\r' || true)
+            echo "⏳ [${ELAPSED}m] Build Tools قيد التنفيذ... آخر نشاط: ${LAST_LINE:-جارٍ التهيئة}"
+          done
+          wait $PID
           RC=$?
-          if [ $RC -ne 0 ]; then
-            echo "🔁 إعادة محاولة ترجمة الأدوات بعد تعثر محتمل في التحميل..."
-            make tools/compile -j${{ env.BUILD_THREADS }} \
-              HOST_CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
-              CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
-              V=s >> tools_build.log 2>&1
-            RC=$?
-          fi
           set -e
 
           if [ $RC -ne 0 ]; then
@@ -110,17 +110,30 @@ jobs:
         run: |
           set -euo pipefail
           cd immortalwrt
-          echo "🏗️ بدء بناء الفيرموير..."
+          JOBS=$(nproc)
+          echo "🏗️ بدء بناء الفيرموير باستخدام $JOBS أنوية..."
           mkdir -p /tmp/pycompat
           python3 -c 'import pathlib; pathlib.Path("/tmp/pycompat/pipes.py").write_text("import shlex\ndef quote(s):\n    return shlex.quote(s)\nclass Template:\n    def __init__(self): self.steps = []\n    def append(self, cmd, kind): self.steps.append((cmd, kind))\n    def prepend(self, cmd, kind): self.steps.insert(0, (cmd, kind))\n")'
           export PYTHONPATH="/tmp/pycompat${PYTHONPATH:+:$PYTHONPATH}"
+
+          : > firmware_build.log
           set +e
-          make -j${{ env.BUILD_THREADS }} \
+          stdbuf -oL -eL make -j${JOBS} \
             HOST_CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
             CFLAGS="-O2 -std=gnu17 -U_FORTIFY_SOURCE -Wno-error" \
-            V=s > firmware_build.log 2>&1
+            > firmware_build.log 2>&1 &
+          PID=$!
+          ELAPSED=0
+          while kill -0 $PID 2>/dev/null; do
+            sleep 60
+            ELAPSED=$((ELAPSED + 1))
+            LAST_LINE=$(tail -n 1 firmware_build.log 2>/dev/null | tr -d '\r' || true)
+            echo "⏳ [${ELAPSED}m] Build Firmware قيد التنفيذ... آخر نشاط: ${LAST_LINE:-جارٍ التهيئة}"
+          done
+          wait $PID
           RC=$?
           set -e
+
           if [ $RC -ne 0 ]; then
             echo "❌ فشل في Build Firmware (كود الخروج: $RC). الأخطاء المسجلة:"
             grep -nE -C 3 "error:|ERROR:|failed to build|Error [1-9]" firmware_build.log | tail -45 || true
